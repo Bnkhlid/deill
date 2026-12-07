@@ -1,0 +1,298 @@
+import 'dart:convert';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+import '../models/app_models.dart';
+
+class ScheduledAlertInfo {
+  final int id;
+  final String title;
+  final String body;
+  const ScheduledAlertInfo({required this.id, required this.title, required this.body});
+}
+
+class NotificationsService {
+  static const String _inboxKey = 'dill_app_notifications_inbox_v1';
+  static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  static bool _initialized = false;
+
+  static Future<void> init() async {
+    if (_initialized) return;
+    try {
+      tzdata.initializeTimeZones();
+      const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const darwinSettings = DarwinInitializationSettings();
+      const settings = InitializationSettings(
+        android: androidSettings,
+        iOS: darwinSettings,
+        macOS: darwinSettings,
+      );
+      await _plugin.initialize(settings);
+      _initialized = true;
+    } catch (_) {}
+  }
+
+  static Future<bool> requestPermission() async {
+    await init();
+    try {
+      final androidImpl =
+          _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (androidImpl != null) {
+        final granted = await androidImpl.requestNotificationsPermission();
+        return granted ?? true;
+      }
+      final iosImpl =
+          _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      if (iosImpl != null) {
+        final granted = await iosImpl.requestPermissions(alert: true, badge: true, sound: true);
+        return granted ?? false;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> isPermissionGranted() async {
+    await init();
+    try {
+      final androidImpl =
+          _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (androidImpl != null) {
+        return (await androidImpl.areNotificationsEnabled()) ?? false;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<List<NotificationItem>> loadInbox() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final raw = sp.getString(_inboxKey);
+      if (raw != null && raw.isNotEmpty) {
+        final list = jsonDecode(raw) as List<dynamic>;
+        return list
+            .map((e) => NotificationItem.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+      }
+    } catch (_) {}
+
+    final starter = [
+      NotificationItem(
+        id: 'welcome-tip-1',
+        category: NotificationCategory.sunTip,
+        titleAr: 'مرحباً بك في ضِل · تنبيهات الشمس',
+        titleEn: 'Welcome to Dill · Sun Alerts',
+        bodyAr: 'سننبّهك قبل انطلاق رحلتك وعند كل منعطف تتغيّر فيه جهة الشمس.',
+        bodyEn: 'We notify you before departure and whenever a major route turn shifts sunlight.',
+        createdAtIso: DateTime.now().toIso8601String(),
+        read: false,
+      ),
+    ];
+    await _saveInbox(starter);
+    return starter;
+  }
+
+  static Future<void> _saveInbox(List<NotificationItem> list) async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString(_inboxKey, jsonEncode(list.map((e) => e.toJson()).toList()));
+    } catch (_) {}
+  }
+
+  static Future<List<NotificationItem>> appendToInbox(NotificationItem item) async {
+    final current = await loadInbox();
+    final updated = [item, ...current].take(40).toList();
+    await _saveInbox(updated);
+    return updated;
+  }
+
+  static Future<List<NotificationItem>> markRead(String id) async {
+    final current = await loadInbox();
+    final updated = current.map((n) => n.id == id ? n.copyWith(read: true) : n).toList();
+    await _saveInbox(updated);
+    return updated;
+  }
+
+  static Future<List<NotificationItem>> markAllRead() async {
+    final current = await loadInbox();
+    final updated = current.map((n) => n.copyWith(read: true)).toList();
+    await _saveInbox(updated);
+    return updated;
+  }
+
+  static Future<List<NotificationItem>> clearInbox() async {
+    await _saveInbox([]);
+    return [];
+  }
+
+  static Future<List<ScheduledAlertInfo>> getScheduledAlerts() async {
+    await init();
+    try {
+      final pending = await _plugin.pendingNotificationRequests();
+      return pending
+          .map((p) => ScheduledAlertInfo(id: p.id, title: p.title ?? '', body: p.body ?? ''))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> cancelAllAlerts() async {
+    await init();
+    try {
+      await _plugin.cancelAll();
+    } catch (_) {}
+  }
+
+  static Future<bool> sendInstantTestNotification(bool isAr) async {
+    await appendToInbox(NotificationItem(
+      id: 'test-${DateTime.now().millisecondsSinceEpoch}',
+      category: NotificationCategory.sunTip,
+      titleAr: 'ضِل · تنبيه الشمس جاهز',
+      titleEn: 'Dill · Sun Alerts Active',
+      bodyAr: 'تم اختبار التنبيه بنجاح — سننبّهك عند تغيّر جهة الشمس قبل المنعطفات.',
+      bodyEn: 'Alert verified — you will be notified before route turns when sunlight shifts.',
+      createdAtIso: DateTime.now().toIso8601String(),
+      read: false,
+    ));
+
+    final granted = await requestPermission();
+    if (!granted) return false;
+
+    try {
+      await _plugin.show(
+        9001,
+        isAr ? 'ضِل · تنبيه الشمس جاهز' : 'Dill · Sun Alerts Active',
+        isAr
+            ? 'سيتم تنبيهك عند تغيّر اتجاه الشمس أو قبل المنعطفات المهمة في رحلتك.'
+            : 'You will be notified before major route turns when sunlight switches sides.',
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'sun-alerts',
+            'Sun & Turn Alerts',
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<int> scheduleTripTurnAlerts({
+    required List<SegmentSunlightAnalysis> analyses,
+    required bool isAr,
+    required String routeLabel,
+    int leadMinutes = 10,
+    bool notifyBeforeDeparture = true,
+    bool notifyBeforeTurn = true,
+  }) async {
+    final granted = await requestPermission();
+    if (!granted || analyses.isEmpty) return 0;
+
+    int scheduled = 0;
+    final now = DateTime.now();
+
+    if (notifyBeforeDeparture) {
+      final first = analyses.first;
+      final dep = DateTime.parse(first.segment.startTimeIso);
+      final remind = dep.subtract(Duration(minutes: leadMinutes));
+      final diffSec = remind.difference(now).inSeconds;
+      final bestSideAr = first.sunSide == SunSide.right
+          ? 'اليسار (2A / 3A)'
+          : (first.sunSide == SunSide.left ? 'اليمين (2C / 3C)' : 'معظم المقاعد مظللة');
+      final bestSideEn = first.sunSide == SunSide.right
+          ? 'Left (2A / 3A)'
+          : (first.sunSide == SunSide.left ? 'Right (2C / 3C)' : 'Mostly shaded');
+
+      if (diffSec >= 15) {
+        try {
+          await _plugin.zonedSchedule(
+            1001,
+            isAr ? 'موعد رحلتك اقترب ($routeLabel)' : 'Departure coming up ($routeLabel)',
+            isAr
+                ? 'انطلاقك خلال $leadMinutes دقيقة — أفضل جهة مظللة الآن: $bestSideAr.'
+                : 'Departing in $leadMinutes min — best shaded side: $bestSideEn.',
+            tz.TZDateTime.from(remind, tz.local),
+            const NotificationDetails(
+              android: AndroidNotificationDetails('sun-alerts', 'Sun & Turn Alerts'),
+              iOS: DarwinNotificationDetails(),
+            ),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+          );
+        } catch (_) {}
+
+        await appendToInbox(NotificationItem(
+          id: 'dep-${DateTime.now().millisecondsSinceEpoch}',
+          category: NotificationCategory.departure,
+          titleAr: 'تذكير الانطلاق · $routeLabel',
+          titleEn: 'Departure Reminder · $routeLabel',
+          bodyAr: 'قبل الموعد بـ $leadMinutes دقيقة: المقعد الموصى به في جهة $bestSideAr.',
+          bodyEn: '$leadMinutes min before departure: recommended shaded seats on $bestSideEn.',
+          createdAtIso: DateTime.now().toIso8601String(),
+          scheduledForIso: remind.toIso8601String(),
+          read: false,
+        ));
+        scheduled++;
+      }
+    }
+
+    if (notifyBeforeTurn) {
+      for (int i = 1; i < analyses.length; i++) {
+        final prev = analyses[i - 1];
+        final curr = analyses[i];
+        if (prev.sunSide == curr.sunSide || curr.isAfterSunset) continue;
+
+        final turnTime = DateTime.parse(curr.segment.startTimeIso);
+        final remind = turnTime.subtract(Duration(minutes: leadMinutes));
+        final diffSec = remind.difference(now).inSeconds;
+        if (diffSec < 15) continue;
+
+        final bestSideAr = curr.sunSide == SunSide.right ? 'اليسار' : 'اليمين';
+        final bestSideEn = curr.sunSide == SunSide.right ? 'Left side' : 'Right side';
+
+        try {
+          await _plugin.zonedSchedule(
+            2000 + i,
+            isAr ? 'تغيّر الشمس في رحلتك ($routeLabel)' : 'Sunlight shift ahead ($routeLabel)',
+            isAr
+                ? 'بعد $leadMinutes دقائق تبدأ المرحلة ${i + 1} وتنتقل الشمس — الجهة الأفضل: $bestSideAr.'
+                : 'Leg ${i + 1} starts in $leadMinutes min — sunlight shifts. Best shaded side: $bestSideEn.',
+            tz.TZDateTime.from(remind, tz.local),
+            const NotificationDetails(
+              android: AndroidNotificationDetails('sun-alerts', 'Sun & Turn Alerts'),
+              iOS: DarwinNotificationDetails(),
+            ),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+          );
+        } catch (_) {}
+
+        await appendToInbox(NotificationItem(
+          id: 'turn-$i-${DateTime.now().millisecondsSinceEpoch}',
+          category: NotificationCategory.turnShift,
+          titleAr: 'تنبيه منعطف المرحلة ${i + 1} · $routeLabel',
+          titleEn: 'Leg ${i + 1} Sun Shift · $routeLabel',
+          bodyAr: 'تنتقل الشمس قبل المرحلة ${i + 1} — الجهة المظللة الأفضل: $bestSideAr.',
+          bodyEn: 'Sunlight switches before leg ${i + 1} — shaded side becomes $bestSideEn.',
+          createdAtIso: DateTime.now().toIso8601String(),
+          scheduledForIso: remind.toIso8601String(),
+          read: false,
+        ));
+        scheduled++;
+      }
+    }
+
+    return scheduled;
+  }
+}
