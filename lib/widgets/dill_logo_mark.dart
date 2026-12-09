@@ -33,7 +33,8 @@ class _DillMarkPainter extends CustomPainter {
 
     // Headrest
     canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(14, 4, 20, 7), const Radius.circular(3.5)),
+      RRect.fromRectAndRadius(
+          const Rect.fromLTWH(14, 4, 20, 7), const Radius.circular(3.5)),
       Paint()..color = sun,
     );
 
@@ -78,10 +79,9 @@ class _DillMarkPainter extends CustomPainter {
 }
 
 class DillLockup extends StatelessWidget {
-  final bool isAr;
   final double size;
 
-  const DillLockup({super.key, required this.isAr, this.size = 34});
+  const DillLockup({super.key, this.size = 34});
 
   @override
   Widget build(BuildContext context) {
@@ -90,9 +90,9 @@ class DillLockup extends StatelessWidget {
       children: [
         DillLogoMark(size: size),
         const SizedBox(width: 8),
-        Text(
-          isAr ? 'ضِل' : 'Dill',
-          style: const TextStyle(
+        const Text(
+          'ضِل',
+          style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,

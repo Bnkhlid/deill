@@ -63,7 +63,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _handleSkipIntro() {
     _skippedIntro = true;
-    AnalyticsService.trackEvent('onboarding_skipped', params: {'fromStep': _step.name});
+    AnalyticsService.trackEvent('onboarding_skipped',
+        params: {'fromStep': _step.name});
     setState(() => _step = _OnboardingStep.primer);
   }
 
@@ -74,7 +75,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (perm == LocationPermission.denied) {
         perm = await Geolocator.requestPermission();
       }
-      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
         AnalyticsService.trackEvent('location_permission_denied');
         if (mounted) {
           setState(() {
@@ -88,14 +90,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       AnalyticsService.trackEvent('location_permission_granted');
       try {
         final pos = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium),
+          locationSettings:
+              const LocationSettings(accuracy: LocationAccuracy.medium),
         ).timeout(const Duration(seconds: 6));
         String label = widget.isRTL ? 'موقعي الحالي' : 'Current Location';
         try {
-          final placemarks = await placemarkFromCoordinates(pos.latitude, pos.longitude);
+          final placemarks =
+              await placemarkFromCoordinates(pos.latitude, pos.longitude);
           if (placemarks.isNotEmpty) {
             final pm = placemarks.first;
-            final area = pm.locality ?? pm.subAdministrativeArea ?? pm.administrativeArea;
+            final area = pm.locality ??
+                pm.subAdministrativeArea ??
+                pm.administrativeArea;
             if (area != null && area.isNotEmpty) label = area;
           }
         } catch (_) {}
@@ -148,10 +154,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: AppColors.borderSubtle, width: 1.5),
+                      border:
+                          Border.all(color: AppColors.borderSubtle, width: 1.5),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF784614).withValues(alpha: 0.08),
+                          color:
+                              const Color(0xFF784614).withValues(alpha: 0.08),
                           blurRadius: 20,
                           offset: const Offset(0, 8),
                         ),
@@ -206,7 +214,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           : (_step == _OnboardingStep.slide2 ? 2 : 3);
       final assetPath = activeNum == 1
           ? 'assets/svg/slide1.svg'
-          : (activeNum == 2 ? 'assets/svg/slide2.svg' : 'assets/svg/slide3.svg');
+          : (activeNum == 2
+              ? 'assets/svg/slide2.svg'
+              : 'assets/svg/slide3.svg');
       final title = activeNum == 1
           ? s.slide1Title
           : (activeNum == 2 ? s.slide2Title : s.slide3Title);
@@ -280,7 +290,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           borderRadius: BorderRadius.circular(28),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF784614).withValues(alpha: 0.06),
+                              color: const Color(0xFF784614)
+                                  .withValues(alpha: 0.06),
                               blurRadius: 18,
                               offset: const Offset(0, 6),
                             ),
@@ -335,7 +346,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     },
                     child: Text(
                       s.next,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),
@@ -391,7 +403,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 : AppColors.accent,
                           ),
                           child: Icon(
-                            _permissionDenied ? Icons.my_location : Icons.location_on,
+                            _permissionDenied
+                                ? Icons.my_location
+                                : Icons.location_on,
                             color: Colors.white,
                             size: 28,
                           ),
@@ -400,8 +414,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       const SizedBox(height: 12),
                       Text(
                         _permissionDenied
-                            ? (isAr ? 'إدخال يدوي متاح دائماً' : 'Manual stand selection active')
-                            : (isAr ? 'تحديد الموقف الأقرب لك' : 'Find nearest microbus stand'),
+                            ? (isAr
+                                ? 'إدخال يدوي متاح دائماً'
+                                : 'Manual stand selection active')
+                            : (isAr
+                                ? 'تحديد الموقف الأقرب لك'
+                                : 'Find nearest microbus stand'),
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
@@ -438,7 +456,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     decoration: BoxDecoration(
                       color: AppColors.cardWhite,
                       borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(color: AppColors.sunDirect, width: 1.5),
+                      border:
+                          Border.all(color: AppColors.sunDirect, width: 1.5),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -462,20 +481,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             return GestureDetector(
                               onTap: () => setState(() => _pickedStart = p),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 11, vertical: 6),
                                 decoration: BoxDecoration(
-                                  color: act ? const Color(0xFFFFEAD6) : AppColors.bgElevated,
-                                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                                  color: act
+                                      ? const Color(0xFFFFEAD6)
+                                      : AppColors.bgElevated,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.pill),
                                   border: Border.all(
-                                    color: act ? AppColors.sunDirect : AppColors.borderStrong,
+                                    color: act
+                                        ? AppColors.sunDirect
+                                        : AppColors.borderStrong,
                                   ),
                                 ),
                                 child: Text(
                                   p.label(isAr),
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    fontWeight: act ? FontWeight.w800 : FontWeight.w600,
-                                    color: act ? AppColors.sunBright : AppColors.textPrimary,
+                                    fontWeight:
+                                        act ? FontWeight.w800 : FontWeight.w600,
+                                    color: act
+                                        ? AppColors.sunBright
+                                        : AppColors.textPrimary,
                                   ),
                                 ),
                               ),
@@ -488,7 +516,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   const SizedBox(height: 12),
                 ],
                 _OptSwitchCard(
-                  title: isAr ? 'البوصلة والحركة (اختياري)' : 'Compass & motion (optional)',
+                  title: isAr
+                      ? 'البوصلة والحركة (اختياري)'
+                      : 'Compass & motion (optional)',
                   subtitle: isAr
                       ? 'لضبط اتجاه المركبة أثناء السير'
                       : 'Helps verify vehicle heading on turns',
@@ -497,7 +527,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 const SizedBox(height: 10),
                 _OptSwitchCard(
-                  title: isAr ? 'تنبيهات تغيّر الشمس (اختياري)' : 'Sun shift alerts (optional)',
+                  title: isAr
+                      ? 'تنبيهات تغيّر الشمس (اختياري)'
+                      : 'Sun shift alerts (optional)',
                   subtitle: isAr
                       ? 'إشعار قبل المنعطفات عند تغيّر اتجاه الشمس'
                       : 'Remind before route turns when sun flips sides',
@@ -523,13 +555,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 2),
                           )
                         : Text(
                             _permissionDenied
-                                ? (isAr ? 'متابعة بالموقف المحدد' : 'Continue with selected stand')
+                                ? (isAr
+                                    ? 'متابعة بالموقف المحدد'
+                                    : 'Continue with selected stand')
                                 : (isAr ? 'السماح بالموقع' : 'Allow Location'),
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                            style: const TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w800),
                           ),
                   ),
                 ),
@@ -551,7 +587,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ? 'الخصوصية: لا يتم تتبع موقعك في الخلفية أو مشاركته بدون إذنك.'
                       : 'Privacy: Location is never tracked in the background or shared.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary, height: 1.5),
+                  style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                      height: 1.5),
                 ),
               ],
             ),
@@ -574,7 +613,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     GestureDetector(
-                      onTap: () => setState(() => _step = _OnboardingStep.primer),
+                      onTap: () =>
+                          setState(() => _step = _OnboardingStep.primer),
                       child: Container(
                         width: 38,
                         height: 38,
@@ -583,10 +623,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           shape: BoxShape.circle,
                           border: Border.all(color: AppColors.borderSubtle),
                         ),
-                        child: const Icon(Icons.arrow_back, size: 19, color: AppColors.textPrimary),
+                        child: const Icon(Icons.arrow_back,
+                            size: 19, color: AppColors.textPrimary),
                       ),
                     ),
-                    DillLockup(isAr: isAr, size: 24),
+                    const DillLockup(size: 24),
                     TextButton(
                       onPressed: _finish,
                       child: Text(
@@ -606,9 +647,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 isRTL: isAr,
                 strings: s,
                 initialMode: AuthMode.signup,
-                guestLabel: isAr ? 'متابعة بدون حساب (كضيف)' : 'Continue without an account',
                 onSuccess: _finish,
-                onContinueGuest: _finish,
               ),
             ],
           ),
@@ -670,7 +709,8 @@ class _OptSwitchCard extends StatelessWidget {
                 ),
                 Text(
                   subtitle,
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  style: const TextStyle(
+                      fontSize: 11, color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -693,7 +733,11 @@ class _EnglishSlideFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icons = [Icons.wb_sunny_outlined, Icons.route_outlined, Icons.event_seat_outlined];
+    final icons = [
+      Icons.wb_sunny_outlined,
+      Icons.route_outlined,
+      Icons.event_seat_outlined
+    ];
     final labels = [
       'Direct Sun · Partial · Shaded',
       'Cairo → Tanta Turn → Alexandria',
@@ -704,7 +748,7 @@ class _EnglishSlideFallback extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const DillLockup(isAr: false, size: 30),
+          const DillLockup(size: 30),
           const SizedBox(height: 24),
           Container(
             width: 110,
@@ -725,7 +769,10 @@ class _EnglishSlideFallback extends StatelessWidget {
             ),
             child: Text(
               labels[stepNum - 1],
-              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800),
             ),
           ),
         ],

@@ -18,6 +18,10 @@ class VehicleSeatMap extends StatefulWidget {
   final String? selectedSeatId;
   final bool isRTL;
   final ValueChanged<SeatResult> onSelectSeat;
+  final bool sunroofOpen;
+  final bool tinted;
+  final ValueChanged<bool> onSunroofChanged;
+  final ValueChanged<bool> onTintChanged;
 
   const VehicleSeatMap({
     super.key,
@@ -26,6 +30,10 @@ class VehicleSeatMap extends StatefulWidget {
     required this.selectedSeatId,
     required this.isRTL,
     required this.onSelectSeat,
+    required this.sunroofOpen,
+    required this.tinted,
+    required this.onSunroofChanged,
+    required this.onTintChanged,
   });
 
   @override
@@ -36,9 +44,6 @@ class _VehicleSeatMapState extends State<VehicleSeatMap> {
   static const double _canvasW = 326;
   static const double _canvasH = 382;
   static const double _bodyX = 78;
-
-  bool _sunroofOpen = false;
-  bool _tinted = false;
 
   List<_SeatPos> _computePositions() {
     final byId = {for (final s in widget.analysis.seats) s.id: s};
@@ -84,7 +89,14 @@ class _VehicleSeatMapState extends State<VehicleSeatMap> {
     return res;
   }
 
-  ({Color bg, Color border, Color fg, IconData icon, bool dashed, double borderW}) _seatVisual(
+  ({
+    Color bg,
+    Color border,
+    Color fg,
+    IconData icon,
+    bool dashed,
+    double borderW
+  }) _seatVisual(
     SeatExposure exposure,
     bool isSelected,
   ) {
@@ -160,7 +172,8 @@ class _VehicleSeatMapState extends State<VehicleSeatMap> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.arrow_upward, size: 12, color: AppColors.sunDirect),
+                const Icon(Icons.arrow_upward,
+                    size: 12, color: AppColors.sunDirect),
                 const SizedBox(width: 4),
                 Text(
                   isRTL ? 'اتجاه السير' : 'Direction',
@@ -187,8 +200,8 @@ class _VehicleSeatMapState extends State<VehicleSeatMap> {
                     painter: _VehicleCanvasPainter(
                       vehicle: widget.vehicle,
                       analysis: analysis,
-                      sunroofOpen: _sunroofOpen,
-                      tinted: _tinted,
+                      sunroofOpen: widget.sunroofOpen,
+                      tinted: widget.tinted,
                     ),
                   ),
                   Positioned(
@@ -219,7 +232,8 @@ class _VehicleSeatMapState extends State<VehicleSeatMap> {
                   ),
                   ...positions.map((pos) {
                     final seat = pos.seat;
-                    final isSel = seat.id == widget.selectedSeatId && !seat.isDriver;
+                    final isSel =
+                        seat.id == widget.selectedSeatId && !seat.isDriver;
                     final v = _seatVisual(seat.exposure, isSel);
                     return Positioned(
                       left: pos.x,
@@ -227,7 +241,10 @@ class _VehicleSeatMapState extends State<VehicleSeatMap> {
                       width: pos.w,
                       height: pos.h,
                       child: GestureDetector(
-                        onTap: () => widget.onSelectSeat(seat),
+                        onTap: seat.isDriver ||
+                                seat.exposure == SeatExposure.unavailable
+                            ? null
+                            : () => widget.onSelectSeat(seat),
                         child: Stack(
                           clipBehavior: Clip.none,
                           alignment: Alignment.topCenter,
@@ -239,7 +256,8 @@ class _VehicleSeatMapState extends State<VehicleSeatMap> {
                               decoration: BoxDecoration(
                                 color: v.bg,
                                 borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: v.border, width: isSel ? 1.5 : 1),
+                                border: Border.all(
+                                    color: v.border, width: isSel ? 1.5 : 1),
                               ),
                             ),
                             // Cushion
@@ -283,7 +301,8 @@ class _VehicleSeatMapState extends State<VehicleSeatMap> {
                                     color: Color(0xFF141414),
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Icon(Icons.check, size: 9, color: Colors.white),
+                                  child: const Icon(Icons.check,
+                                      size: 9, color: Colors.white),
                                 ),
                               ),
                           ],
@@ -301,19 +320,19 @@ class _VehicleSeatMapState extends State<VehicleSeatMap> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _carChip(
-                  active: _sunroofOpen,
+                  active: widget.sunroofOpen,
                   label: isRTL
-                      ? 'فتحة السقف: ${_sunroofOpen ? "مفتوحة" : "مغلقة"}'
-                      : 'Sunroof: ${_sunroofOpen ? "Open" : "Closed"}',
-                  onTap: () => setState(() => _sunroofOpen = !_sunroofOpen),
+                      ? 'فتحة السقف: ${widget.sunroofOpen ? "مفتوحة" : "مغلقة"}'
+                      : 'Sunroof: ${widget.sunroofOpen ? "Open" : "Closed"}',
+                  onTap: () => widget.onSunroofChanged(!widget.sunroofOpen),
                 ),
                 const SizedBox(width: 8),
                 _carChip(
-                  active: _tinted,
+                  active: widget.tinted,
                   label: isRTL
-                      ? 'تظليل الزجاج: ${_tinted ? "نعم" : "بدون"}'
-                      : 'Glass Tint: ${_tinted ? "Tinted" : "Clear"}',
-                  onTap: () => setState(() => _tinted = !_tinted),
+                      ? 'تظليل الزجاج: ${widget.tinted ? "نعم" : "بدون"}'
+                      : 'Glass Tint: ${widget.tinted ? "Tinted" : "Clear"}',
+                  onTap: () => widget.onTintChanged(!widget.tinted),
                 ),
               ],
             ),
@@ -321,17 +340,21 @@ class _VehicleSeatMapState extends State<VehicleSeatMap> {
           const SizedBox(height: 6),
           Text(
             isRTL
-                ? 'تقدير تقريبي · السمت النسبي ${analysis.relativeAngleDeg}° · الارتفاع ${analysis.solarAltitudeDeg}°'
-                : 'Approximate · Relative bearing ${analysis.relativeAngleDeg}° · Elev ${analysis.solarAltitudeDeg}°',
+                ? 'السمت النسبي ${analysis.relativeAngleDeg}° · الارتفاع ${analysis.solarAltitudeDeg}°'
+                : 'Relative bearing ${analysis.relativeAngleDeg}° · Elev ${analysis.solarAltitudeDeg}°',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style:
+                const TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
         ],
       ),
     );
   }
 
-  Widget _carChip({required bool active, required String label, required VoidCallback onTap}) {
+  Widget _carChip(
+      {required bool active,
+      required String label,
+      required VoidCallback onTap}) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -339,7 +362,8 @@ class _VehicleSeatMapState extends State<VehicleSeatMap> {
         decoration: BoxDecoration(
           color: active ? const Color(0xFFFFEAD6) : AppColors.bgCanvas,
           borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: active ? AppColors.sunDirect : AppColors.borderStrong),
+          border: Border.all(
+              color: active ? AppColors.sunDirect : AppColors.borderStrong),
         ),
         child: Text(
           label,
@@ -376,30 +400,35 @@ class _VehicleCanvasPainter extends CustomPainter {
     final sunRight = analysis.sunSide == SunSide.right;
     final sunLeft = analysis.sunSide == SunSide.left;
 
-    // Compass Dashed Ring
+    // Compass path follows an outer rounded rectangle around the vehicle.
     final ringPaint = Paint()
       ..color = AppColors.borderStrong
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
-    const segments = 48;
-    const r = 140.0;
-    final center = Offset(size.width / 2, 192);
-    for (int i = 0; i < segments; i += 2) {
-      final a1 = (i / segments) * 2 * math.pi;
-      final a2 = ((i + 1) / segments) * 2 * math.pi;
-      canvas.drawArc(Rect.fromCircle(center: center, radius: r), a1, a2 - a1, false, ringPaint);
+    const pathRect = Rect.fromLTRB(_bodyX - 16, 0, _bodyX + _bodyW + 16, 378);
+    final pathRadius = Radius.circular(vehicle == VehicleType.car ? 54 : 44);
+    final compassPath = Path()
+      ..addRRect(RRect.fromRectAndRadius(pathRect, pathRadius));
+    for (final metric in compassPath.computeMetrics()) {
+      for (double distance = 0; distance < metric.length; distance += 12) {
+        canvas.drawPath(
+          metric.extractPath(distance, math.min(distance + 6, metric.length)),
+          ringPaint,
+        );
+      }
     }
 
     // Wheels
     final wheelPaint = Paint()..color = AppColors.textSecondary;
     for (final wy in [60.0, 272.0]) {
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(_bodyX - 5, wy, 6, 36), const Radius.circular(3)),
+        RRect.fromRectAndRadius(
+            Rect.fromLTWH(_bodyX - 5, wy, 6, 36), const Radius.circular(3)),
         wheelPaint,
       );
       canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            Rect.fromLTWH(_bodyX + _bodyW - 1, wy, 6, 36), const Radius.circular(3)),
+        RRect.fromRectAndRadius(Rect.fromLTWH(_bodyX + _bodyW - 1, wy, 6, 36),
+            const Radius.circular(3)),
         wheelPaint,
       );
     }
@@ -411,7 +440,8 @@ class _VehicleCanvasPainter extends CustomPainter {
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
     for (final mx in [_bodyX - 11, _bodyX + _bodyW]) {
-      final rr = RRect.fromRectAndRadius(Rect.fromLTWH(mx, 42, 11, 18), const Radius.circular(4));
+      final rr = RRect.fromRectAndRadius(
+          Rect.fromLTWH(mx, 42, 11, 18), const Radius.circular(4));
       canvas.drawRRect(rr, mirrorFill);
       canvas.drawRRect(rr, mirrorStroke);
     }
@@ -443,7 +473,8 @@ class _VehicleCanvasPainter extends CustomPainter {
         const Radius.circular(12),
       );
       if (sunroofOpen) {
-        canvas.drawRRect(roofRR, Paint()..color = const Color(0xFFFFE2B8).withValues(alpha: 0.45));
+        canvas.drawRRect(roofRR,
+            Paint()..color = const Color(0xFFFFE2B8).withValues(alpha: 0.45));
       }
       canvas.drawRRect(
         roofRR,
@@ -456,7 +487,8 @@ class _VehicleCanvasPainter extends CustomPainter {
 
     // Front Windshield & Rear Glass
     final frontGlass = RRect.fromRectAndRadius(
-      Rect.fromLTWH(_bodyX + 18, vehicle == VehicleType.car ? 76 : 24, _bodyW - 36, 13),
+      Rect.fromLTWH(
+          _bodyX + 18, vehicle == VehicleType.car ? 76 : 24, _bodyW - 36, 13),
       const Radius.circular(6),
     );
     canvas.drawRRect(
@@ -489,13 +521,20 @@ class _VehicleCanvasPainter extends CustomPainter {
     // Side Windows
     for (final wy in [96.0, 162.0, 228.0, 286.0]) {
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(_bodyX + 1, wy, 4, 42), const Radius.circular(2)),
-        Paint()..color = (showRays && sunLeft) ? AppColors.sunDirect : const Color(0xFFBDD0EB),
+        RRect.fromRectAndRadius(
+            Rect.fromLTWH(_bodyX + 1, wy, 4, 42), const Radius.circular(2)),
+        Paint()
+          ..color = (showRays && sunLeft)
+              ? AppColors.sunDirect
+              : const Color(0xFFBDD0EB),
       );
       canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            Rect.fromLTWH(_bodyX + _bodyW - 5, wy, 4, 42), const Radius.circular(2)),
-        Paint()..color = (showRays && sunRight) ? AppColors.sunDirect : const Color(0xFFBDD0EB),
+        RRect.fromRectAndRadius(Rect.fromLTWH(_bodyX + _bodyW - 5, wy, 4, 42),
+            const Radius.circular(2)),
+        Paint()
+          ..color = (showRays && sunRight)
+              ? AppColors.sunDirect
+              : const Color(0xFFBDD0EB),
       );
     }
 
@@ -512,6 +551,8 @@ class _VehicleCanvasPainter extends CustomPainter {
 
     // Window-entry light beams
     final maxBeamAlpha = tinted ? 0.12 : 0.28;
+    canvas.save();
+    canvas.clipRRect(bodyRR);
     if (showRays && sunRight) {
       const rect = Rect.fromLTWH(_bodyX + 64, 92, 100, 246);
       canvas.drawRRect(
@@ -557,24 +598,7 @@ class _VehicleCanvasPainter extends CustomPainter {
           ).createShader(rect),
       );
     }
-
-    // Compass sun orb on perimeter
-    if (!analysis.isAfterSunset) {
-      final rad = analysis.relativeAngleDeg * math.pi / 180.0;
-      final sunCx = size.width / 2 + math.sin(rad) * 138;
-      final sunCy = 192 - math.cos(rad) * 168;
-      final sunPos = Offset(sunCx, sunCy);
-      canvas.drawCircle(sunPos, 16, Paint()..color = AppColors.sunDirect);
-      canvas.drawCircle(
-        sunPos,
-        16,
-        Paint()
-          ..color = Colors.white
-          ..strokeWidth = 2.5
-          ..style = PaintingStyle.stroke,
-      );
-      canvas.drawCircle(sunPos, 6, Paint()..color = Colors.white);
-    }
+    canvas.restore();
   }
 
   @override

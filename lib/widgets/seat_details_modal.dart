@@ -9,6 +9,7 @@ class SeatDetailsModal extends StatelessWidget {
   final AppStrings strings;
   final bool isRTL;
   final VoidCallback onClose;
+  final VoidCallback onChooseSeat;
 
   const SeatDetailsModal({
     super.key,
@@ -17,6 +18,7 @@ class SeatDetailsModal extends StatelessWidget {
     required this.strings,
     required this.isRTL,
     required this.onClose,
+    required this.onChooseSeat,
   });
 
   static Future<void> show(
@@ -26,6 +28,7 @@ class SeatDetailsModal extends StatelessWidget {
     required AppStrings strings,
     required bool isRTL,
     required VoidCallback onClose,
+    required VoidCallback onChooseSeat,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -41,6 +44,10 @@ class SeatDetailsModal extends StatelessWidget {
           onClose: () {
             Navigator.of(context).pop();
             onClose();
+          },
+          onChooseSeat: () {
+            Navigator.of(context).pop();
+            onChooseSeat();
           },
         ),
       ),
@@ -100,17 +107,22 @@ class SeatDetailsModal extends StatelessWidget {
                     ? strings.windowTag
                     : strings.aisleTag;
 
+    final bottomPad = MediaQuery.of(context).viewPadding.bottom;
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomPad),
       decoration: const BoxDecoration(
         color: AppColors.bgSurface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
         border: Border(top: BorderSide(color: AppColors.borderStrong)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           Row(
             children: [
               Expanded(
@@ -127,7 +139,8 @@ class SeatDetailsModal extends StatelessWidget {
                     ),
                     Text(
                       seatTag,
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                      style: const TextStyle(
+                          color: AppColors.textSecondary, fontSize: 13),
                     ),
                   ],
                 ),
@@ -141,7 +154,8 @@ class SeatDetailsModal extends StatelessWidget {
                     color: AppColors.bgElevated,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.close, size: 20, color: AppColors.textPrimary),
+                  child: const Icon(Icons.close,
+                      size: 20, color: AppColors.textPrimary),
                 ),
               ),
             ],
@@ -196,12 +210,17 @@ class SeatDetailsModal extends StatelessWidget {
               itemBuilder: (_, idx) {
                 final seg = allAnalyses[idx];
                 final match = seg.seats.where((s) => s.id == seat.id);
-                final exp = match.isNotEmpty ? match.first.exposure : SeatExposure.shade;
-                final startLbl = isRTL ? seg.segment.startNameAr : seg.segment.startNameEn;
-                final endLbl = isRTL ? seg.segment.endNameAr : seg.segment.endNameEn;
+                final exp = match.isNotEmpty
+                    ? match.first.exposure
+                    : SeatExposure.shade;
+                final startLbl =
+                    isRTL ? seg.segment.startNameAr : seg.segment.startNameEn;
+                final endLbl =
+                    isRTL ? seg.segment.endNameAr : seg.segment.endNameEn;
 
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFFF6EE),
                     borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -214,7 +233,8 @@ class SeatDetailsModal extends StatelessWidget {
                           '${idx + 1}. $startLbl → $endLbl',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                          style: const TextStyle(
+                              color: AppColors.textSecondary, fontSize: 13),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -242,14 +262,22 @@ class SeatDetailsModal extends StatelessWidget {
                 shape: const StadiumBorder(),
                 elevation: 0,
               ),
-              onPressed: onClose,
+              onPressed:
+                  seat.isDriver || seat.exposure == SeatExposure.unavailable
+                      ? onClose
+                      : onChooseSeat,
               child: Text(
-                strings.close,
-                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+                seat.isDriver || seat.exposure == SeatExposure.unavailable
+                    ? strings.close
+                    : strings.chooseThisSeat,
+                style: const TextStyle(
+                    fontSize: 14.5, fontWeight: FontWeight.w700),
               ),
             ),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -5,11 +5,12 @@ import '../models/app_models.dart';
 
 class LocalStore {
   static const String _prefsKey = 'dill_app_prefs_v2';
-  static const String _tripsKey = 'dill_app_saved_trips_v2';
+  static String _tripsKey(String userId) => 'dill_app_saved_trips_v2_$userId';
 
   static LanguageMode detectDeviceLanguage() {
     try {
-      final code = ui.PlatformDispatcher.instance.locale.languageCode.toLowerCase();
+      final code =
+          ui.PlatformDispatcher.instance.locale.languageCode.toLowerCase();
       return code == 'ar' ? LanguageMode.ar : LanguageMode.en;
     } catch (_) {
       return LanguageMode.ar;
@@ -37,10 +38,12 @@ class LocalStore {
     } catch (_) {}
   }
 
-  static Future<List<SavedTrip>> loadSavedTrips() async {
+  static Future<List<SavedTrip>> loadSavedTrips(
+      {required String userId}) async {
+    if (userId.isEmpty) return [];
     try {
       final sp = await SharedPreferences.getInstance();
-      final raw = sp.getString(_tripsKey);
+      final raw = sp.getString(_tripsKey(userId));
       if (raw == null || raw.isEmpty) return [];
       final list = jsonDecode(raw) as List<dynamic>;
       return list
@@ -51,10 +54,13 @@ class LocalStore {
     }
   }
 
-  static Future<void> persistSavedTrips(List<SavedTrip> trips) async {
+  static Future<void> persistSavedTrips(List<SavedTrip> trips,
+      {required String userId}) async {
+    if (userId.isEmpty) return;
     try {
       final sp = await SharedPreferences.getInstance();
-      await sp.setString(_tripsKey, jsonEncode(trips.map((t) => t.toJson()).toList()));
+      await sp.setString(
+          _tripsKey(userId), jsonEncode(trips.map((t) => t.toJson()).toList()));
     } catch (_) {}
   }
 }

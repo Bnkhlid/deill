@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,6 +22,13 @@ class StoredAnalytics {
 
 class AnalyticsService {
   static const String _key = 'dill_app_analytics_v1';
+
+  static Future<void> setCollectionEnabled(bool enabled) async {
+    if (Firebase.apps.isEmpty) return;
+    try {
+      await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(enabled);
+    } catch (_) {}
+  }
 
   static Future<StoredAnalytics> getSummary() async {
     try {
@@ -65,6 +73,22 @@ class AnalyticsService {
     } catch (_) {}
 
     if (Firebase.apps.isNotEmpty) {
+      try {
+        final safeParams = <String, Object>{};
+        params.forEach((k, v) {
+          if (v is num || v is String) {
+            safeParams[k] = v;
+          } else if (v is bool) {
+            safeParams[k] = v ? 1 : 0;
+          } else if (v != null) {
+            safeParams[k] = v.toString();
+          }
+        });
+        await FirebaseAnalytics.instance.logEvent(
+          name: name.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_'),
+          parameters: safeParams.isEmpty ? null : safeParams,
+        );
+      } catch (_) {}
       try {
         await FirebaseFirestore.instance.collection('analyticsEvents').add({
           'name': name,

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../models/app_models.dart';
+import '../services/analytics_service.dart';
 import '../state/app_controller.dart';
 import '../theme/tokens.dart';
+import '../widgets/live_compass_sheet.dart';
 import '../widgets/vehicle_seat_map.dart';
 
 class VehicleSeatsScreen extends StatelessWidget {
@@ -12,7 +14,29 @@ class VehicleSeatsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final analyses = ctrl.analyses;
-    if (analyses.isEmpty) return const SizedBox.shrink();
+    if (analyses.isEmpty) {
+      return Center(
+          child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.event_seat_outlined,
+                    size: 44, color: AppColors.textMuted),
+                const SizedBox(height: 12),
+                Text(ctrl.s.emptySeatsTitle,
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary)),
+                const SizedBox(height: 8),
+                Text(ctrl.s.emptySeatsBody,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.textSecondary)),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                    onPressed: ctrl.isCheckingRoute ? null : ctrl.checkSunlight,
+                    child: Text(ctrl.s.checkSunlight))
+              ])));
+    }
     final idx = ctrl.selectedSegIdx.clamp(0, analyses.length - 1);
     final active = analyses[idx];
     final isAr = ctrl.isRTL;
@@ -23,9 +47,13 @@ class VehicleSeatsScreen extends StatelessWidget {
         : active.isOverhead
             ? s.mostlyShaded
             : active.sunSide == SunSide.right
-                ? (isAr ? 'الشمس على الجهة اليمنى — اختار اليسار' : 'Sun on right — pick left seats')
+                ? (isAr
+                    ? 'الشمس على الجهة اليمنى — اختار اليسار'
+                    : 'Sun on right — pick left seats')
                 : active.sunSide == SunSide.left
-                    ? (isAr ? 'الشمس على الجهة اليسرى — اختار اليمين' : 'Sun on left — pick right seats')
+                    ? (isAr
+                        ? 'الشمس على الجهة اليسرى — اختار اليمين'
+                        : 'Sun on left — pick right seats')
                     : active.sunSide == SunSide.ahead
                         ? s.sunAhead
                         : active.sunSide == SunSide.behind
@@ -59,11 +87,40 @@ class VehicleSeatsScreen extends StatelessWidget {
                       routeHeader,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                      style: const TextStyle(
+                          color: AppColors.textSecondary, fontSize: 12),
                     ),
                   ],
                 ),
               ),
+              GestureDetector(
+                onTap: () => LiveCompassSheet.show(context, ctrl),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFEAD6),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.explore_outlined,
+                          size: 16, color: AppColors.sunBright),
+                      const SizedBox(width: 4),
+                      Text(
+                        isAr ? 'البوصلة' : 'Compass',
+                        style: const TextStyle(
+                          color: AppColors.sunBright,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               GestureDetector(
                 onTap: () => ctrl.setTab(MainTab.timeline),
                 child: Container(
@@ -74,7 +131,8 @@ class VehicleSeatsScreen extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: AppColors.borderSubtle),
                   ),
-                  child: const Icon(Icons.calendar_today_outlined, size: 18, color: AppColors.sunDirect),
+                  child: const Icon(Icons.calendar_today_outlined,
+                      size: 18, color: AppColors.sunDirect),
                 ),
               ),
             ],
@@ -100,7 +158,9 @@ class VehicleSeatsScreen extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: act ? AppColors.cardWhite : Colors.transparent,
                         borderRadius: BorderRadius.circular(AppRadius.pill),
-                        border: act ? Border.all(color: AppColors.borderSubtle) : null,
+                        border: act
+                            ? Border.all(color: AppColors.borderSubtle)
+                            : null,
                       ),
                       alignment: Alignment.center,
                       child: Text(
@@ -108,7 +168,9 @@ class VehicleSeatsScreen extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: act ? FontWeight.w800 : FontWeight.w600,
-                          color: act ? AppColors.textPrimary : AppColors.textSecondary,
+                          color: act
+                              ? AppColors.textPrimary
+                              : AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -116,6 +178,103 @@ class VehicleSeatsScreen extends StatelessWidget {
                 );
               }).toList(),
             ),
+          ),
+          const SizedBox(height: 10),
+
+          // Per-side curtain toggles so shaded window seats update immediately when curtains are closed
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => ctrl.setLeftCurtainClosed(!ctrl.leftCurtainClosed),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: ctrl.leftCurtainClosed
+                          ? AppColors.btnDark
+                          : AppColors.cardWhite,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(
+                        color: ctrl.leftCurtainClosed
+                            ? AppColors.btnDark
+                            : AppColors.borderSubtle,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          ctrl.leftCurtainClosed
+                              ? Icons.curtains_closed_outlined
+                              : Icons.curtains_outlined,
+                          size: 15,
+                          color: ctrl.leftCurtainClosed
+                              ? Colors.white
+                              : AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          isAr ? 'ستارة اليسار' : 'Left Curtain',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: ctrl.leftCurtainClosed
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () =>
+                      ctrl.setRightCurtainClosed(!ctrl.rightCurtainClosed),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: ctrl.rightCurtainClosed
+                          ? AppColors.btnDark
+                          : AppColors.cardWhite,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(
+                        color: ctrl.rightCurtainClosed
+                            ? AppColors.btnDark
+                            : AppColors.borderSubtle,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          ctrl.rightCurtainClosed
+                              ? Icons.curtains_closed_outlined
+                              : Icons.curtains_outlined,
+                          size: 15,
+                          color: ctrl.rightCurtainClosed
+                              ? Colors.white
+                              : AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          isAr ? 'ستارة اليمين' : 'Right Curtain',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: ctrl.rightCurtainClosed
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 10),
 
@@ -141,12 +300,17 @@ class VehicleSeatsScreen extends StatelessWidget {
                   return GestureDetector(
                     onTap: () => ctrl.selectSegment(i),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 13, vertical: 7),
                       decoration: BoxDecoration(
-                        color: isSel ? const Color(0xFFFFEAD6) : AppColors.cardWhite,
+                        color: isSel
+                            ? const Color(0xFFFFEAD6)
+                            : AppColors.cardWhite,
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                         border: Border.all(
-                          color: isSel ? AppColors.sunDirect : AppColors.borderSubtle,
+                          color: isSel
+                              ? AppColors.sunDirect
+                              : AppColors.borderSubtle,
                         ),
                       ),
                       child: Text(
@@ -154,7 +318,9 @@ class VehicleSeatsScreen extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
-                          color: isSel ? AppColors.sunBright : AppColors.textSecondary,
+                          color: isSel
+                              ? AppColors.sunBright
+                              : AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -165,58 +331,20 @@ class VehicleSeatsScreen extends StatelessWidget {
             const SizedBox(height: 10),
           ],
 
-          if (active.isApproximate) ...[
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.sunPartialBg,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(color: AppColors.sunPartial),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.info_outline, size: 17, color: AppColors.sunBright),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.approxTitle,
-                          style: const TextStyle(
-                            color: AppColors.sunBright,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          s.approxBody,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 11,
-                            height: 1.45,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-          ] else if (ctrl.hasShiftAcrossTrip) ...[
+          if (ctrl.hasShiftAcrossTrip) ...[
             GestureDetector(
               onTap: () => ctrl.setTab(MainTab.timeline),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFEAD6),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.alt_route, size: 15, color: AppColors.accentDim),
+                    const Icon(Icons.alt_route,
+                        size: 15, color: AppColors.accentDim),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -240,7 +368,11 @@ class VehicleSeatsScreen extends StatelessWidget {
             analysis: active,
             selectedSeatId: ctrl.selectedSeatId,
             isRTL: isAr,
-            onSelectSeat: ctrl.selectSeat,
+            onSelectSeat: ctrl.inspectSeat,
+            sunroofOpen: ctrl.sunroofOpen,
+            tinted: ctrl.tinted,
+            onSunroofChanged: (v) => ctrl.setVehicleConditions(roofOpen: v),
+            onTintChanged: (v) => ctrl.setVehicleConditions(glassTinted: v),
           ),
           const SizedBox(height: 10),
 
@@ -267,7 +399,8 @@ class VehicleSeatsScreen extends StatelessWidget {
                   isAr
                       ? 'شمس مباشرة ${active.directCount} · جزئية ${active.partialCount} · ظل ${active.shadeCount} (${active.directCount + active.partialCount + active.shadeCount} مقعد)'
                       : 'Direct ${active.directCount} · Partial ${active.partialCount} · Shade ${active.shadeCount} (${active.directCount + active.partialCount + active.shadeCount} seats)',
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                  style: const TextStyle(
+                      color: AppColors.textSecondary, fontSize: 12),
                 ),
               ],
             ),
@@ -280,10 +413,26 @@ class VehicleSeatsScreen extends StatelessWidget {
             spacing: 12,
             runSpacing: 6,
             children: [
-              _LegendChip(icon: Icons.wb_sunny, color: AppColors.sunDirect, textColor: AppColors.sunBright, label: s.directSun),
-              _LegendChip(icon: Icons.wb_twilight, color: AppColors.sunPartial, textColor: const Color(0xFF8A5600), label: s.partialSun),
-              _LegendChip(icon: Icons.beach_access_outlined, color: AppColors.shadeBorder, textColor: AppColors.shadeCool, label: s.shade),
-              _LegendChip(icon: Icons.album_outlined, color: AppColors.textSecondary, textColor: AppColors.textSecondary, label: s.unavailable),
+              _LegendChip(
+                  icon: Icons.wb_sunny,
+                  color: AppColors.sunDirect,
+                  textColor: AppColors.sunBright,
+                  label: s.directSun),
+              _LegendChip(
+                  icon: Icons.wb_twilight,
+                  color: AppColors.sunPartial,
+                  textColor: const Color(0xFF8A5600),
+                  label: s.partialSun),
+              _LegendChip(
+                  icon: Icons.beach_access_outlined,
+                  color: AppColors.shadeBorder,
+                  textColor: AppColors.shadeCool,
+                  label: s.shade),
+              _LegendChip(
+                  icon: Icons.album_outlined,
+                  color: AppColors.textSecondary,
+                  textColor: AppColors.textSecondary,
+                  label: s.unavailable),
             ],
           ),
           const SizedBox(height: 12),
@@ -298,22 +447,157 @@ class VehicleSeatsScreen extends StatelessWidget {
                 elevation: 0,
               ),
               onPressed: () {
-                final target = active.seats.firstWhere(
-                  (seat) => seat.id == ctrl.selectedSeatId,
-                  orElse: () => active.seats.firstWhere((seat) => !seat.isDriver),
-                );
-                ctrl.selectSeat(target);
+                final matching = active.seats.where((seat) =>
+                    seat.id == ctrl.selectedSeatId &&
+                    !seat.isDriver &&
+                    seat.exposure != SeatExposure.unavailable);
+                final candidates = active.seats.where((seat) =>
+                    !seat.isDriver &&
+                    seat.exposure != SeatExposure.unavailable);
+                final target = matching.isNotEmpty
+                    ? matching.first
+                    : (candidates.isNotEmpty ? candidates.first : null);
+                if (target != null) ctrl.inspectSeat(target);
               },
               child: Text(
                 isAr
-                    ? 'تفاصيل المقعد (${ctrl.selectedSeatId ?? "2A"})'
-                    : 'Seat Details (${ctrl.selectedSeatId ?? "2A"})',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    ? 'تفاصيل المقعد (${ctrl.selectedSeatId ?? "—"})'
+                    : 'Seat Details (${ctrl.selectedSeatId ?? "—"})',
+                style:
+                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          _ShadeFeedbackCard(
+            isAr: isAr,
+            onFeedback: (accurate) {
+              ctrl.recordShadeFeedback(
+                accurate: accurate,
+                altitudeDeg: active.solarAltitudeDeg.toDouble(),
+                relativeAngleDeg: active.relativeAngleDeg.toDouble(),
+              );
+              AnalyticsService.trackEvent(
+                'shade_feedback',
+                params: {
+                  'accurate': accurate,
+                  'vehicle': ctrl.vehicle.name,
+                  'sunSide': active.sunSide.name,
+                },
+                userId: ctrl.user?.uid,
+                enabled: ctrl.prefs.analyticsEnabled,
+              );
+            },
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _ShadeFeedbackCard extends StatefulWidget {
+  final bool isAr;
+  final ValueChanged<bool> onFeedback;
+
+  const _ShadeFeedbackCard({required this.isAr, required this.onFeedback});
+
+  @override
+  State<_ShadeFeedbackCard> createState() => _ShadeFeedbackCardState();
+}
+
+class _ShadeFeedbackCardState extends State<_ShadeFeedbackCard> {
+  bool? _voted;
+
+  @override
+  Widget build(BuildContext context) {
+    final isAr = widget.isAr;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.cardWhite,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: _voted != null
+          ? Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.check_circle_outline,
+                    size: 16, color: AppColors.ok),
+                const SizedBox(width: 6),
+                Text(
+                  isAr
+                      ? 'شكراً! تقييمك يساعدنا في تحسين دقة الظل.'
+                      : 'Thanks! Your feedback improves shade accuracy.',
+                  style: const TextStyle(
+                    color: AppColors.ok,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isAr
+                        ? 'هل كانت توصية الظل دقيقة؟'
+                        : 'Was the shade tip accurate?',
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () {
+                    setState(() => _voted = true);
+                    widget.onFeedback(true);
+                  },
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8F7EE),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      isAr ? '👍 دقيقة' : '👍 Yes',
+                      style: const TextStyle(
+                        color: AppColors.ok,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: () {
+                    setState(() => _voted = false);
+                    widget.onFeedback(false);
+                  },
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF0EE),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      isAr ? '👎 لا' : '👎 No',
+                      style: const TextStyle(
+                        color: AppColors.sunDirect,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -338,7 +622,9 @@ class _LegendChip extends StatelessWidget {
       children: [
         Icon(icon, size: 14, color: color),
         const SizedBox(width: 4),
-        Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: textColor)),
+        Text(label,
+            style: TextStyle(
+                fontSize: 11.5, fontWeight: FontWeight.w700, color: textColor)),
       ],
     );
   }

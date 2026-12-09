@@ -26,8 +26,8 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyCHKRMgYjgZO5-Rw2h33xdIgbdUkor5Hwg',
-    appId: '1:856413057602:web:4cc20081729faa496fb3db',
+    apiKey: 'AIzaSyDQrOdFo3javmFbaeoj3-zpOQMyCy8hj0Q',
+    appId: '1:856413057602:android:eb62c5c0df34c3706fb3db',
     messagingSenderId: '856413057602',
     projectId: 'sunseat-9f5a9',
     storageBucket: 'sunseat-9f5a9.firebasestorage.app',

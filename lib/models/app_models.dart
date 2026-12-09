@@ -107,7 +107,8 @@ class RouteSegment {
     required this.isApproximate,
   });
 
-  RouteSegment copyWith({String? startTimeIso, String? endTimeIso}) => RouteSegment(
+  RouteSegment copyWith({String? startTimeIso, String? endTimeIso}) =>
+      RouteSegment(
         id: id,
         index: index,
         startNameEn: startNameEn,
@@ -216,6 +217,65 @@ class SegmentSunlightAnalysis {
   });
 }
 
+class TripSunlightSummary {
+  final int directPercent;
+  final int partialPercent;
+  final int shadePercent;
+  final int segmentCount;
+  final int seatCount;
+  final bool isApproximate;
+
+  const TripSunlightSummary(
+      {required this.directPercent,
+      required this.partialPercent,
+      required this.shadePercent,
+      required this.segmentCount,
+      required this.seatCount,
+      required this.isApproximate});
+
+  factory TripSunlightSummary.fromAnalyses(
+      List<SegmentSunlightAnalysis> analyses,
+      {required bool isApproximate}) {
+    final direct = analyses.fold<int>(0, (n, a) => n + a.directCount);
+    final partial = analyses.fold<int>(0, (n, a) => n + a.partialCount);
+    final shade = analyses.fold<int>(0, (n, a) => n + a.shadeCount);
+    final total = direct + partial + shade;
+    if (total == 0) {
+      return TripSunlightSummary(
+          directPercent: 0,
+          partialPercent: 0,
+          shadePercent: 0,
+          segmentCount: analyses.length,
+          seatCount: 0,
+          isApproximate: isApproximate);
+    }
+    return TripSunlightSummary(
+        directPercent: (direct * 100 / total).round(),
+        partialPercent: (partial * 100 / total).round(),
+        shadePercent: (shade * 100 / total).round(),
+        segmentCount: analyses.length,
+        seatCount: (total / analyses.length).round(),
+        isApproximate: isApproximate);
+  }
+
+  Map<String, dynamic> toJson() => {
+        'directPercent': directPercent,
+        'partialPercent': partialPercent,
+        'shadePercent': shadePercent,
+        'segmentCount': segmentCount,
+        'seatCount': seatCount,
+        'isApproximate': isApproximate
+      };
+  factory TripSunlightSummary.fromJson(Map<String, dynamic> json) =>
+      TripSunlightSummary(
+          directPercent: json['directPercent'] as int? ?? 0,
+          partialPercent: json['partialPercent'] as int? ?? 0,
+          shadePercent: json['shadePercent'] as int? ?? 0,
+          segmentCount: json['segmentCount'] as int? ?? 0,
+          seatCount: json['seatCount'] as int? ?? 0,
+          isApproximate: json['isApproximate'] as bool? ?? true);
+}
+
 class SavedTrip {
   final String id;
   final Place from;
@@ -224,6 +284,9 @@ class SavedTrip {
   final VehicleType vehicle;
   final String createdAt;
   final bool syncedToCloud;
+  final TripSunlightSummary? sunlightSummary;
+  final bool sunroofOpen;
+  final bool tinted;
 
   const SavedTrip({
     required this.id,
@@ -233,9 +296,14 @@ class SavedTrip {
     required this.vehicle,
     required this.createdAt,
     this.syncedToCloud = false,
+    this.sunlightSummary,
+    this.sunroofOpen = false,
+    this.tinted = false,
   });
 
-  SavedTrip copyWith({bool? syncedToCloud}) => SavedTrip(
+  SavedTrip copyWith(
+          {bool? syncedToCloud, TripSunlightSummary? sunlightSummary}) =>
+      SavedTrip(
         id: id,
         from: from,
         to: to,
@@ -243,6 +311,9 @@ class SavedTrip {
         vehicle: vehicle,
         createdAt: createdAt,
         syncedToCloud: syncedToCloud ?? this.syncedToCloud,
+        sunlightSummary: sunlightSummary ?? this.sunlightSummary,
+        sunroofOpen: sunroofOpen,
+        tinted: tinted,
       );
 
   Map<String, dynamic> toJson() => {
@@ -253,6 +324,9 @@ class SavedTrip {
         'vehicle': vehicle.name,
         'createdAt': createdAt,
         'syncedToCloud': syncedToCloud,
+        'sunlightSummary': sunlightSummary?.toJson(),
+        'sunroofOpen': sunroofOpen,
+        'tinted': tinted,
       };
 
   factory SavedTrip.fromJson(Map<String, dynamic> json) {
@@ -263,12 +337,21 @@ class SavedTrip {
     );
     return SavedTrip(
       id: (json['id'] as String?) ?? '',
-      from: Place.fromJson(Map<String, dynamic>.from((json['from'] as Map?) ?? {})),
+      from: Place.fromJson(
+          Map<String, dynamic>.from((json['from'] as Map?) ?? {})),
       to: Place.fromJson(Map<String, dynamic>.from((json['to'] as Map?) ?? {})),
-      departureIso: (json['departureIso'] as String?) ?? DateTime.now().toIso8601String(),
+      departureIso:
+          (json['departureIso'] as String?) ?? DateTime.now().toIso8601String(),
       vehicle: veh,
-      createdAt: (json['createdAt'] as String?) ?? DateTime.now().toIso8601String(),
+      createdAt:
+          (json['createdAt'] as String?) ?? DateTime.now().toIso8601String(),
       syncedToCloud: (json['syncedToCloud'] as bool?) ?? false,
+      sunlightSummary: json['sunlightSummary'] is Map
+          ? TripSunlightSummary.fromJson(
+              Map<String, dynamic>.from(json['sunlightSummary'] as Map))
+          : null,
+      sunroofOpen: json['sunroofOpen'] as bool? ?? false,
+      tinted: json['tinted'] as bool? ?? false,
     );
   }
 }
@@ -317,7 +400,8 @@ class AppPreferences {
         hasSeenOnboarding: hasSeenOnboarding ?? this.hasSeenOnboarding,
         preferredVehicle: preferredVehicle ?? this.preferredVehicle,
         notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
-        notifyBeforeDeparture: notifyBeforeDeparture ?? this.notifyBeforeDeparture,
+        notifyBeforeDeparture:
+            notifyBeforeDeparture ?? this.notifyBeforeDeparture,
         notifyBeforeTurn: notifyBeforeTurn ?? this.notifyBeforeTurn,
         notifyLeadMinutes: notifyLeadMinutes ?? this.notifyLeadMinutes,
         analyticsEnabled: analyticsEnabled ?? this.analyticsEnabled,
@@ -338,7 +422,8 @@ class AppPreferences {
 
   factory AppPreferences.fromJson(Map<String, dynamic> json) {
     final lang = (json['language'] == 'en') ? LanguageMode.en : LanguageMode.ar;
-    final unit = (json['distanceUnit'] == 'mi') ? DistanceUnit.mi : DistanceUnit.km;
+    final unit =
+        (json['distanceUnit'] == 'mi') ? DistanceUnit.mi : DistanceUnit.km;
     final tf = (json['timeFormat'] == '24h') ? TimeFormat.h24 : TimeFormat.h12;
     final veh = VehicleType.values.firstWhere(
       (e) => e.name == json['preferredVehicle'],
@@ -419,7 +504,8 @@ class NotificationItem {
       bodyAr: (json['bodyAr'] as String?) ?? '',
       bodyEn: (json['bodyEn'] as String?) ?? '',
       category: cat,
-      createdAtIso: (json['createdAtIso'] as String?) ?? DateTime.now().toIso8601String(),
+      createdAtIso:
+          (json['createdAtIso'] as String?) ?? DateTime.now().toIso8601String(),
       scheduledForIso: json['scheduledForIso'] as String?,
       read: (json['read'] as bool?) ?? false,
     );

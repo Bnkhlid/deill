@@ -22,15 +22,42 @@ dependencies:
   firebase_core: ^3.8.1
   firebase_auth: ^5.3.4
   cloud_firestore: ^5.5.1
+  firebase_analytics: ^11.3.6
+  firebase_messaging: ^15.1.6
+  firebase_remote_config: ^5.1.6
+  google_sign_in: ^6.2.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  # Added to generate adaptive Android launcher icons and native splash screens.
+  flutter_launcher_icons: ^0.14.3
+  flutter_native_splash: ^2.4.3
+
+# Launcher icon configuration using square #FFF6EE icon and transparent safe-zone foreground.
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "#FFF6EE"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+
+# Native splash configuration using solid #FFF3E8 cream in both light and dark modes (no dark overrides).
+flutter_native_splash:
+  color: "#FFF3E8"
+  image: assets/splash/logo.png
+  android_12:
+    color: "#FFF3E8"
+    image: assets/splash/logo.png
+    icon_background_color: "#FFF3E8"
+  fullscreen: true
 
 flutter:
   uses-material-design: true
   assets:
+    - assets/icon/
+    - assets/splash/
     - assets/svg/slide1.svg
     - assets/svg/slide2.svg
     - assets/svg/slide3.svg

@@ -9,18 +9,6 @@ class AuthModal extends StatelessWidget {
 
   const AuthModal({super.key, required this.ctrl});
 
-  static Future<void> open(BuildContext context, AppController ctrl) {
-    return Navigator.of(context).push(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => Directionality(
-          textDirection: ctrl.textDirection,
-          child: AuthModal(ctrl: ctrl),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -35,22 +23,11 @@ class AuthModal extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: AppColors.cardWhite,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.borderSubtle),
-                        ),
-                        child: const Icon(Icons.close, size: 20, color: AppColors.textPrimary),
-                      ),
-                    ),
-                    DillLockup(isAr: ctrl.isRTL, size: 24),
+                    const SizedBox(width: 38, height: 38),
+                    const DillLockup(size: 24),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: AppColors.cardWhite,
                         borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -61,7 +38,8 @@ class AuthModal extends StatelessWidget {
                           Container(
                             width: 7,
                             height: 7,
-                            decoration: const BoxDecoration(color: AppColors.ok, shape: BoxShape.circle),
+                            decoration: const BoxDecoration(
+                                color: AppColors.ok, shape: BoxShape.circle),
                           ),
                           const SizedBox(width: 6),
                           const Text(
@@ -83,8 +61,7 @@ class AuthModal extends StatelessWidget {
                 isRTL: ctrl.isRTL,
                 strings: ctrl.s,
                 initialMode: AuthMode.signin,
-                onSuccess: () => Navigator.of(context).pop(),
-                onContinueGuest: () => Navigator.of(context).pop(),
+                onSuccess: () {},
               ),
             ],
           ),

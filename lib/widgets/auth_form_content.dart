@@ -10,18 +10,14 @@ class AuthFormContent extends StatefulWidget {
   final bool isRTL;
   final AppStrings strings;
   final AuthMode initialMode;
-  final String? guestLabel;
   final VoidCallback onSuccess;
-  final VoidCallback onContinueGuest;
 
   const AuthFormContent({
     super.key,
     required this.isRTL,
     required this.strings,
     this.initialMode = AuthMode.signup,
-    this.guestLabel,
     required this.onSuccess,
-    required this.onContinueGuest,
   });
 
   @override
@@ -37,8 +33,34 @@ class _AuthFormContentState extends State<AuthFormContent> {
 
   bool _showPassword = false;
   bool _loading = false;
+  bool _googleLoading = false;
   String? _errorMsg;
   String? _infoMsg;
+
+  Future<void> _signInGoogle() async {
+    setState(() {
+      _errorMsg = null;
+      _infoMsg = null;
+      _googleLoading = true;
+    });
+    final isAr = widget.isRTL;
+    try {
+      final user = await AuthService.signInGoogle();
+      if (user != null) {
+        await AnalyticsService.trackEvent(
+          'auth_signin_google',
+          userId: user.uid,
+        );
+        widget.onSuccess();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _errorMsg = AuthService.mapError(e, isAr));
+      }
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
+    }
+  }
 
   @override
   void initState() {
@@ -101,7 +123,9 @@ class _AuthFormContentState extends State<AuthFormContent> {
 
     if (email.isEmpty || !email.contains('@')) {
       setState(() {
-        _errorMsg = isAr ? 'أدخل بريداً إلكترونياً صحيحاً.' : 'Enter a valid email address.';
+        _errorMsg = isAr
+            ? 'أدخل بريداً إلكترونياً صحيحاً.'
+            : 'Enter a valid email address.';
       });
       return;
     }
@@ -117,7 +141,8 @@ class _AuthFormContentState extends State<AuthFormContent> {
 
     if (_mode == AuthMode.signup && pass != _confirmCtrl.text) {
       setState(() {
-        _errorMsg = isAr ? 'كلمتا المرور غير متطابقتين.' : 'Passwords do not match.';
+        _errorMsg =
+            isAr ? 'كلمتا المرور غير متطابقتين.' : 'Passwords do not match.';
       });
       return;
     }
@@ -178,7 +203,8 @@ class _AuthFormContentState extends State<AuthFormContent> {
                   controller: controller,
                   obscureText: obscure,
                   keyboardType: keyboardType,
-                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                  style: const TextStyle(
+                      color: AppColors.textPrimary, fontSize: 14),
                   decoration: InputDecoration(
                     hintText: hint,
                     hintStyle: const TextStyle(color: AppColors.textMuted),
@@ -191,7 +217,9 @@ class _AuthFormContentState extends State<AuthFormContent> {
                 GestureDetector(
                   onTap: () => setState(() => _showPassword = !_showPassword),
                   child: Icon(
-                    _showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    _showPassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
                     size: 18,
                     color: AppColors.textSecondary,
                   ),
@@ -207,7 +235,7 @@ class _AuthFormContentState extends State<AuthFormContent> {
   Widget build(BuildContext context) {
     final isAr = widget.isRTL;
     final title = _mode == AuthMode.signup
-        ? (isAr ? 'أنشئ حسابك في ضِل' : 'Create Your Dill Account')
+        ? (isAr ? 'أنشئ حسابك في ضِل' : 'Create Your Account')
         : _mode == AuthMode.forgot
             ? (isAr ? 'استعادة كلمة المرور' : 'Reset Password')
             : (isAr ? 'تسجيل الدخول' : 'Sign In');
@@ -247,7 +275,9 @@ class _AuthFormContentState extends State<AuthFormContent> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                        color: _mode == AuthMode.signup ? Colors.white : Colors.transparent,
+                        color: _mode == AuthMode.signup
+                            ? Colors.white
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                         border: _mode == AuthMode.signup
                             ? Border.all(color: AppColors.borderSubtle)
@@ -258,7 +288,9 @@ class _AuthFormContentState extends State<AuthFormContent> {
                         isAr ? 'إنشاء حساب' : 'Create Account',
                         style: TextStyle(
                           fontSize: 13.5,
-                          fontWeight: _mode == AuthMode.signup ? FontWeight.w800 : FontWeight.w700,
+                          fontWeight: _mode == AuthMode.signup
+                              ? FontWeight.w800
+                              : FontWeight.w700,
                           color: _mode == AuthMode.signup
                               ? AppColors.textPrimary
                               : AppColors.textSecondary,
@@ -278,7 +310,9 @@ class _AuthFormContentState extends State<AuthFormContent> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                        color: _mode == AuthMode.signin ? Colors.white : Colors.transparent,
+                        color: _mode == AuthMode.signin
+                            ? Colors.white
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                         border: _mode == AuthMode.signin
                             ? Border.all(color: AppColors.borderSubtle)
@@ -289,7 +323,9 @@ class _AuthFormContentState extends State<AuthFormContent> {
                         isAr ? 'تسجيل الدخول' : 'Sign In',
                         style: TextStyle(
                           fontSize: 13.5,
-                          fontWeight: _mode == AuthMode.signin ? FontWeight.w800 : FontWeight.w700,
+                          fontWeight: _mode == AuthMode.signin
+                              ? FontWeight.w800
+                              : FontWeight.w700,
                           color: _mode == AuthMode.signin
                               ? AppColors.textPrimary
                               : AppColors.textSecondary,
@@ -449,18 +485,99 @@ class _AuthFormContentState extends State<AuthFormContent> {
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2),
                         )
                       : Text(
                           _mode == AuthMode.signup
-                              ? (isAr ? 'إنشاء الحساب والبدء' : 'Create Account & Start')
+                              ? (isAr
+                                  ? 'إنشاء الحساب والبدء'
+                                  : 'Create Account & Start')
                               : _mode == AuthMode.forgot
-                                  ? (isAr ? 'إرسال رابط الاستعادة' : 'Send Reset Link')
-                                  : (isAr ? 'تسجيل الدخول والبدء' : 'Sign In & Start'),
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                                  ? (isAr
+                                      ? 'إرسال رابط الاستعادة'
+                                      : 'Send Reset Link')
+                                  : (isAr
+                                      ? 'تسجيل الدخول والبدء'
+                                      : 'Sign In & Start'),
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w800),
                         ),
                 ),
               ),
+              if (_mode != AuthMode.forgot) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Expanded(child: Divider(color: AppColors.borderSubtle)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        isAr ? 'أو' : 'or',
+                        style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const Expanded(child: Divider(color: AppColors.borderSubtle)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: AppColors.borderStrong),
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: (_loading || _googleLoading)
+                        ? null
+                        : _signInGoogle,
+                    child: _googleLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: AppColors.textPrimary),
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 22,
+                                height: 22,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFF3F4F6),
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: const Text(
+                                  'G',
+                                  style: TextStyle(
+                                    color: Color(0xFFDB4437),
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                isAr
+                                    ? 'المتابعة عبر Google'
+                                    : 'Continue with Google',
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+              ],
               if (_mode == AuthMode.forgot)
                 TextButton(
                   onPressed: () => setState(() {
@@ -470,24 +587,15 @@ class _AuthFormContentState extends State<AuthFormContent> {
                   }),
                   child: Text(
                     isAr ? 'العودة لتسجيل الدخول' : 'Back to Sign In',
-                    style: const TextStyle(color: AppColors.accentDim, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                        color: AppColors.accentDim,
+                        fontWeight: FontWeight.w700),
                   ),
                 ),
             ],
           ),
         ),
         const SizedBox(height: 10),
-        TextButton(
-          onPressed: widget.onContinueGuest,
-          child: Text(
-            widget.guestLabel ?? widget.strings.continueGuest,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
       ],
     );
   }

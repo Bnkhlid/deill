@@ -20,6 +20,8 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
   List<Place> _results = offlinePlaces;
   bool _loading = false;
   Timer? _debounce;
+  int _searchGeneration = 0;
+  bool _offlineSearch = false;
 
   @override
   void dispose() {
@@ -30,15 +32,37 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
 
   void _onQueryChanged(String q) {
     _debounce?.cancel();
+    final generation = ++_searchGeneration;
+    final trimmed = q.trim();
+    if (trimmed.length < 2) {
+      setState(() {
+        _results = filterOfflinePlaces(q);
+        _loading = false;
+        _offlineSearch = false;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _offlineSearch = false;
+    });
     _debounce = Timer(const Duration(milliseconds: 280), () async {
-      if (!mounted) return;
-      setState(() => _loading = true);
-      final res = await searchPlaces(q);
-      if (mounted) {
-        setState(() {
-          _results = res.places;
-          _loading = false;
-        });
+      try {
+        final res = await searchPlaces(q);
+        if (mounted && generation == _searchGeneration) {
+          setState(() {
+            _results = res.places;
+            _loading = false;
+            _offlineSearch = !res.onlineUsed;
+          });
+        }
+      } catch (_) {
+        if (mounted && generation == _searchGeneration) {
+          setState(() {
+            _loading = false;
+            _offlineSearch = true;
+          });
+        }
       }
     });
   }
@@ -104,10 +128,12 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
                   child: TextField(
                     controller: _queryCtrl,
                     onChanged: _onQueryChanged,
-                    style: const TextStyle(color: AppColors.textOnWhite, fontSize: 14),
+                    style: const TextStyle(
+                        color: AppColors.textOnWhite, fontSize: 14),
                     decoration: InputDecoration(
                       hintText: s.searchPlaceholder,
-                      hintStyle: const TextStyle(color: AppColors.textMutedOnWhite),
+                      hintStyle:
+                          const TextStyle(color: AppColors.textMutedOnWhite),
                       border: InputBorder.none,
                       isDense: true,
                     ),
@@ -126,7 +152,8 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2),
                         )
                       : const Icon(Icons.search, size: 18, color: Colors.white),
                 ),
@@ -134,6 +161,15 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
             ),
           ),
           const SizedBox(height: 14),
+          if (_offlineSearch && _queryCtrl.text.trim().length >= 2)
+            Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                    isAr
+                        ? 'البحث عبر الإنترنت غير متاح؛ تعرض النتائج المحلية.'
+                        : 'Online search is unavailable; showing local results.',
+                    style: const TextStyle(
+                        fontSize: 11, color: AppColors.textSecondary))),
 
           Text(
             s.searchResults,
@@ -155,7 +191,8 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
               ),
               child: Column(
                 children: [
-                  const Icon(Icons.search_off, size: 24, color: AppColors.textSecondary),
+                  const Icon(Icons.search_off,
+                      size: 24, color: AppColors.textSecondary),
                   const SizedBox(height: 6),
                   Text(
                     s.noResults,
@@ -168,7 +205,8 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
                   Text(
                     s.noResultsHint,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                    style: const TextStyle(
+                        color: AppColors.textSecondary, fontSize: 13),
                   ),
                 ],
               ),
@@ -187,7 +225,8 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.location_on_outlined, size: 18, color: AppColors.accent),
+                          const Icon(Icons.location_on_outlined,
+                              size: 18, color: AppColors.accent),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
@@ -203,12 +242,15 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
                                 ),
                                 Text(
                                   '${p.region != null ? "${p.region} · " : ""}${p.lat.toStringAsFixed(2)}, ${p.lng.toStringAsFixed(2)}',
-                                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 11.5),
+                                  style: const TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 11.5),
                                 ),
                               ],
                             ),
                           ),
-                          const Icon(Icons.chevron_right, size: 18, color: AppColors.textSecondary),
+                          const Icon(Icons.chevron_right,
+                              size: 18, color: AppColors.textSecondary),
                         ],
                       ),
                     ),
@@ -237,7 +279,8 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
               child: Text(
                 s.noSavedTrips,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                style: const TextStyle(
+                    color: AppColors.textSecondary, fontSize: 13),
               ),
             )
           else
@@ -270,7 +313,21 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
                                 ),
                                 Text(
                                   '${formatTimeDisplay(DateTime.parse(trip.departureIso), c.prefs.timeFormat, isAr)} · ${s.vehicleLabel(trip.vehicle)} · ${trip.syncedToCloud ? s.cloudSynced : s.localOnly}',
-                                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 11.5),
+                                  style: const TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 11.5),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  trip.sunlightSummary == null
+                                      ? s.tripAnalysisPending
+                                      : s.tripSunlightSummary(
+                                          trip.sunlightSummary!),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 11.5),
                                 ),
                               ],
                             ),
@@ -278,7 +335,19 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
                         ),
                         const SizedBox(width: 10),
                         GestureDetector(
-                          onTap: () => c.deleteTrip(trip.id),
+                          onTap: () async {
+                            try {
+                              await c.deleteTrip(trip.id);
+                            } catch (_) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context)
+                                  .showSnackBar(SnackBar(
+                                content: Text(isAr
+                                    ? 'حُذفت الرحلة من الجهاز لكن تعذرت مزامنة الحذف.'
+                                    : 'Trip removed from this device, but the cloud deletion failed.'),
+                              ));
+                            }
+                          },
                           child: Container(
                             width: 34,
                             height: 34,
@@ -286,7 +355,8 @@ class _SearchSavedScreenState extends State<SearchSavedScreen> {
                               color: AppColors.errorBg,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.delete_outline, size: 16, color: AppColors.error),
+                            child: const Icon(Icons.delete_outline,
+                                size: 16, color: AppColors.error),
                           ),
                         ),
                       ],
@@ -304,7 +374,8 @@ class _TargetChip extends StatelessWidget {
   final bool active;
   final VoidCallback onTap;
 
-  const _TargetChip({required this.label, required this.active, required this.onTap});
+  const _TargetChip(
+      {required this.label, required this.active, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -315,7 +386,8 @@ class _TargetChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: active ? AppColors.accentSoft : AppColors.bgSurface,
           borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: active ? AppColors.accent : AppColors.borderSubtle),
+          border: Border.all(
+              color: active ? AppColors.accent : AppColors.borderSubtle),
         ),
         child: Text(
           label,
